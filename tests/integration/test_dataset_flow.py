@@ -1,14 +1,11 @@
 """
 Integration tests for the data.gov.sg Collection/Dataset download flow.
 
-These tests hit the live api-open.data.gov.sg endpoints (1 call per dataset,
-per test file, since CACHE_ROOT is monkey-patched to a tmp dir per-file).
-
-Prerequisites:
-    DATA_GOV_SG_API_KEY must be set in the env (from .env at repo root).
+Responses are synthetic and the cache is isolated per test.
 
 Run:  python3 -m unittest discover -s tests/integration
 """
+import io
 import importlib.util
 import json
 import os
@@ -40,8 +37,20 @@ class TestDatasetFlow(unittest.TestCase):
         import tempfile
         self._tmp = tempfile.TemporaryDirectory()
         self.api = _load_fresh_module(self._tmp.name)
-        if not os.environ.get("DATA_GOV_SG_API_KEY"):
-            self.skipTest("DATA_GOV_SG_API_KEY not set — skipping live test")
+        def reply(request, **kwargs):
+            url = request if isinstance(request, str) else request.full_url
+            if "initiate-download" in url:
+                body = b"{}"
+            elif "poll-download" in url:
+                body = json.dumps({"data": {"url": "https://example.invalid/data"}}).encode()
+            elif "geojson" in self._testMethodName:
+                body = json.dumps({"type": "FeatureCollection", "features": [{"geometry": {}, "properties": {}}]}).encode()
+            else:
+                body = b"month,town,flat_type,resale_price\n2020-01,TEST,3 ROOM,100000\n"
+            return io.BytesIO(body)
+        network = patch("urllib.request.urlopen", side_effect=reply)
+        network.start()
+        self.addCleanup(network.stop)
 
     def tearDown(self):
         self._tmp.cleanup()

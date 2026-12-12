@@ -252,21 +252,25 @@ below.
 ## Testing
 
 Published checks under `tests/` cover the shared client, clean distribution and
-optional API integrations. Package checks do not require a local developer
+synthetic API integrations. Package checks do not require a local developer
 workspace. Individual-skill regression suites and evals under `development/`
 are deliberately local-only and cannot be reproduced from a fresh clone alone.
 
 ```bash
-# Run published package checks, including isolated imports
+# Run all tracked offline tests and generated-copy checks
+make test
+python3 scripts/sync_singapore_api.py --check
+python3 scripts/sync_env_example.py --check
+
+# Run published package and skill smoke checks
 make test-skills
 
-# Run the broader local suite only when development/ is present
+# Run the broader local suite when development/ and pytest are present
 make test-local
 
 # Individual local suites (not included in Git)
 python3 -m unittest discover -s development/property-advisor/tests
 python3 -m unittest discover -s development/sg-home-chef/tests
-python3 -m pytest tests/test_skill_distribution.py tests/test_property_distribution.py
 ```
 
 Behavioral eval prompts are local-only under `development/<short-name>/evals/`.
@@ -309,10 +313,8 @@ symlink, no monorepo assumption).
 
 1. Edit the canonical `singapore_api.py` at the repo root.
 2. Run `python3 scripts/sync_singapore_api.py` — this copies the file to
-   every skill's `scripts/singapore_api.py` and stamps a `## SYNCED FROM`
-   header (source path + last-synced SHA256) on each copy.
-3. Run `python3 scripts/sync_singapore_api.py --check` in CI to fail the
-   build if any copy is stale.
+   every skill's `scripts/singapore_api.py` and adds a `SYNCED FROM` header to each copy.
+3. Run `python3 scripts/sync_singapore_api.py --check` to detect stale copies.
 
 ### Shared `.env.example` + sync
 
@@ -326,7 +328,7 @@ Workflow when you change the env schema:
 
 1. Edit the canonical `.env.example` at the repo root.
 2. Run `python3 scripts/sync_env_example.py` to copy it to every skill.
-3. Run `python3 scripts/sync_env_example.py --check` in CI to fail on drift.
+3. Run `python3 scripts/sync_env_example.py --check` to detect drift.
 
 For the user: `cp .env.example .env` and add their key. The canonical
 client reads `DATA_GOV_SG_API_KEY` at call time and falls back to anonymous

@@ -1,12 +1,12 @@
 """
 Integration tests for the NEA / LTA v1 real-time fetchers.
 
-These hit the live api.data.gov.sg endpoints (v2 by default since the key
-is set, with v1 fallback). Cache is per-test tmp dir so each test makes one
-network call.
+Responses are synthetic and the cache is isolated per test.
 
 Run:  python3 -m unittest discover -s tests/integration
 """
+import io
+import json
 import importlib.util
 import os
 import sys
@@ -46,8 +46,16 @@ class TestV1Environment(unittest.TestCase):
     """NEA v1 environment endpoints (also reachable on v2 via the helper)."""
 
     def setUp(self):
+        env = patch.dict(os.environ, {}, clear=True)
+        env.start()
+        self.addCleanup(env.stop)
         self._tmp = tempfile.TemporaryDirectory()
         self.api = _load_fresh_module(self._tmp.name)
+        response = io.BytesIO(json.dumps({"items": [{"value": 42, "forecasts": [{"area": "Test", "forecast": "Fair"}]}]}).encode())
+        response.headers = {}
+        self.network = patch("urllib.request.urlopen", return_value=response)
+        self.network.start()
+        self.addCleanup(self.network.stop)
 
     def tearDown(self):
         self._tmp.cleanup()
