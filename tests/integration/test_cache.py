@@ -39,6 +39,9 @@ class TestCache(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
+    def test_cache_root_uses_override(self):
+        self.assertEqual(self.api.CACHE_ROOT, Path(self._tmp.name))
+
     def test_cache_round_trip(self):
         payload = {"hello": "world", "n": 42}
         self.api._cache_put("ns", "k1", payload)

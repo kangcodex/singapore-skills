@@ -22,8 +22,8 @@ fetchers for NEA / URA / CEA / SINGSTAT / HDB / OneMap / etc. — currently
 
 Each skill ships its **own copy** of `singapore_api.py` in
 `scripts/singapore_api.py`. The copies are kept in sync with the canonical
-via `scripts/sync_singapore_api.py` (which prepends a `SYNCED FROM <repo>
-<hash> <date>` header).
+via `scripts/sync_singapore_api.py` (which prepends a `SYNCED FROM`
+header).
 
 Total disk cost: 10 per-skill copies × ~44 KB = **~445 KB of duplicated
 code** (≈0.1% of a typical agent context budget).
@@ -58,11 +58,11 @@ code** (≈0.1% of a typical agent context budget).
   script hasn't been run in a while.
 - **Pos:** The sync script (with `diff`-based verification in
   `tests/test_singapore_api.py::TestPerSkillCopiesAreInSync`) catches
-  forgotten syncs in CI.
+  forgotten syncs in the offline test suite.
 - **Neg:** ~445 KB of disk overhead. Acceptable.
 - **Neg:** A change to the canonical must be followed by a sync run.
   This is enforced by the `TestPerSkillCopiesAreInSync` test, which fails
-  in CI if any copy is out of date.
+  if any copy is out of date.
 - **Neg:** When two skills need the same helper (e.g. `sparkline`),
   the temptation is to duplicate. ADR-005 documents how we avoided that
   with the v2 consolidation (helpers live in the canonical, copied by

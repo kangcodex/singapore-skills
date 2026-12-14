@@ -14,6 +14,7 @@ import io
 import json
 import os
 import sys
+import tempfile
 import unittest
 import urllib.error
 from email.message import Message
@@ -171,6 +172,9 @@ class TestRequestJsonAuth(unittest.TestCase):
 
     def setUp(self):
         self.m = _load_module()
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        self.m.CACHE_ROOT = Path(cache.name)
         # Bypass the on-disk cache so every call hits the network mock.
         self._cache_patcher = patch.object(self.m, "_cache_get", return_value=None)
         self._cache_patcher.start()
@@ -200,6 +204,9 @@ class TestRequestJsonCaching(unittest.TestCase):
 
     def setUp(self):
         self.m = _load_module()
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        self.m.CACHE_ROOT = Path(cache.name)
         # Use a unique namespace per test to avoid cache pollution
         self.ns = "cache-test-%d" % id(self)
 
@@ -219,6 +226,9 @@ class TestRequestJsonRetry(unittest.TestCase):
 
     def setUp(self):
         self.m = _load_module()
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        self.m.CACHE_ROOT = Path(cache.name)
         self.ns = "retry-test-%d" % id(self)
         # Bypass on-disk cache so network mock is always hit
         self._cache_patcher = patch.object(self.m, "_cache_get", return_value=None)
@@ -255,6 +265,9 @@ class TestV2V1Routing(unittest.TestCase):
 
     def setUp(self):
         self.m = _load_module()
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        self.m.CACHE_ROOT = Path(cache.name)
         self._cache_patcher = patch.object(self.m, "_cache_get", return_value=None)
         self._cache_patcher.start()
         self.addCleanup(self._cache_patcher.stop)
@@ -313,6 +326,9 @@ class TestRequireApiKey(unittest.TestCase):
 
     def setUp(self):
         self.m = _load_module()
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        self.m.CACHE_ROOT = Path(cache.name)
 
     def test_require_api_key_raises_when_unset(self):
         with patch.dict(os.environ, {}, clear=True):
@@ -348,6 +364,9 @@ class TestGeocodeOneMapQuirk(unittest.TestCase):
 
     def setUp(self):
         self.m = _load_module()
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        self.m.CACHE_ROOT = Path(cache.name)
 
     def test_ignores_error_field_when_results_present(self):
         body = {
@@ -392,6 +411,9 @@ class TestDatastoreHelpers(unittest.TestCase):
 
     def setUp(self):
         self.m = _load_module()
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        self.m.CACHE_ROOT = Path(cache.name)
         self._cache_patcher = patch.object(self.m, "_cache_get", return_value=None)
         self._cache_patcher.start()
         self.addCleanup(self._cache_patcher.stop)
@@ -436,6 +458,9 @@ class TestSvy21AndHaversine(unittest.TestCase):
 
     def setUp(self):
         self.m = _load_module()
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        self.m.CACHE_ROOT = Path(cache.name)
 
     def test_haversine_zero_for_same_point(self):
         self.assertAlmostEqual(self.m.haversine_m(1.3, 103.8, 1.3, 103.8), 0.0, places=3)
@@ -471,6 +496,9 @@ class TestS05aHelpers(unittest.TestCase):
 
     def setUp(self):
         self.m = _load_module()
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        self.m.CACHE_ROOT = Path(cache.name)
         self._cache_patcher = patch.object(self.m, "_cache_get", return_value=None)
         self._cache_patcher.start()
         self.addCleanup(self._cache_patcher.stop)
@@ -486,6 +514,9 @@ class TestS03aHelpers(unittest.TestCase):
 
     def setUp(self):
         self.m = _load_module()
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        self.m.CACHE_ROOT = Path(cache.name)
         self._cache_patcher = patch.object(self.m, "_cache_get", return_value=None)
         self._cache_patcher.start()
         self.addCleanup(self._cache_patcher.stop)
@@ -507,6 +538,9 @@ class TestTierAndClassificationHelpers(unittest.TestCase):
 
     def setUp(self):
         self.m = _load_module()
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        self.m.CACHE_ROOT = Path(cache.name)
 
     def test_is_heavy_rain_matches_all_three_keywords(self):
         for kw in ("Heavy Thundery Showers", "Thundery Showers", "Heavy Rain"):
@@ -570,6 +604,23 @@ class TestTierAndClassificationHelpers(unittest.TestCase):
         }
         self.assertEqual(self.m.psi_national(envelope), 55)
 
+    def test_psi_national_string_and_float_forms_agree(self):
+        for raw in ("75.0", 75.0, "75", 75):
+            payload = {
+                "items": [
+                    {"readings": {"psi_twenty_four_hourly": {"national": raw, "north": "60"}}}
+                ]
+            }
+            with self.subTest(raw=raw):
+                self.assertEqual(self.m.psi_national(payload), 75)
+
+    def test_psi_national_ignores_invalid_values(self):
+        readings = {"national": "bad", "north": "72", "south": None}
+        payload = {"items": [{"readings": {"psi_twenty_four_hourly": readings}}]}
+        self.assertEqual(self.m.psi_national(payload), 72)
+        readings["north"] = "invalid"
+        self.assertIsNone(self.m.psi_national(payload))
+
     def test_psi_national_returns_none_for_missing_national(self):
         envelope = {"items": [{"readings": {"psi_twenty_four_hourly": {}}}]}
         self.assertIsNone(self.m.psi_national(envelope))
@@ -580,6 +631,8 @@ class TestTierAndClassificationHelpers(unittest.TestCase):
     def test_psi_national_returns_none_for_non_dict(self):
         self.assertIsNone(self.m.psi_national("bad"))
         self.assertIsNone(self.m.psi_national(None))
+        self.assertIsNone(self.m.psi_national({"data": "invalid"}))
+        self.assertIsNone(self.m.psi_national({"items": {"unexpected": 1}}))
 
 
 class TestS08PropertyFetchers(unittest.TestCase):
@@ -587,6 +640,9 @@ class TestS08PropertyFetchers(unittest.TestCase):
 
     def setUp(self):
         self.m = _load_module()
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        self.m.CACHE_ROOT = Path(cache.name)
         self._cache_patcher = patch.object(self.m, "_cache_get", return_value=None)
         self._cache_patcher.start()
         self.addCleanup(self._cache_patcher.stop)

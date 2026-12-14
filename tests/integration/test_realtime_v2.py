@@ -6,6 +6,8 @@ v1 and v2. require_api_key() is unit-tested without the key set.
 
 Run:  python3 -m unittest discover -s tests/integration
 """
+import io
+import json
 import importlib.util
 import os
 import sys
@@ -46,31 +48,28 @@ def _has_real_data(out):
     return False
 
 
-def _has_lta_key():
-    """LTA DataMall key (separate from DATA_GOV_SG_API_KEY). When unset,
-    MRT and bus arrival tests are skipped — v1 has no MRT data and v2
-    requires this key."""
-    return bool(os.environ.get("LTA_DATA_MALL_API_KEY"))
-
-
 class TestV2Transport(unittest.TestCase):
 
     def setUp(self):
+        env = patch.dict(os.environ, {"DATA_GOV_SG_API_KEY": "synthetic"}, clear=True)
+        env.start()
+        self.addCleanup(env.stop)
         self._tmp = tempfile.TemporaryDirectory()
         self.api = _load_fresh_module(self._tmp.name)
+        response = io.BytesIO(json.dumps({"items": [{"value": 42}]}).encode())
+        response.headers = {}
+        network = patch("urllib.request.urlopen", return_value=response)
+        network.start()
+        self.addCleanup(network.stop)
 
     def tearDown(self):
         self._tmp.cleanup()
 
     def test_mrt_arrival_returns_data(self):
-        if not _has_lta_key():
-            self.skipTest("LTA_DATA_MALL_API_KEY not set; MRT data requires it")
         out = self.api.fetch_lta_mrt_arrival("NS1")
         self.assertTrue(_has_real_data(out))
 
     def test_bus_arrival_returns_data(self):
-        if not _has_lta_key():
-            self.skipTest("LTA_DATA_MALL_API_KEY not set; bus arrival requires it")
         out = self.api.fetch_lta_bus_arrival(bus_stop_code="01012")
         self.assertTrue(_has_real_data(out))
 

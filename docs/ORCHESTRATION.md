@@ -89,7 +89,8 @@ skill).
 
 ## 3. Caching convention
 
-All skills share the same cache root: `~/.hermes/cache/<namespace>/<sha1>.json`.
+All skills share the same cache root: `~/.hermes/cache/<namespace>/<sha1>.json`
+(override the root with `HERMES_CACHE_ROOT`).
 The `<namespace>` is owned by each skill. The v2 dataset flow uses two
 namespace patterns:
 - `dataset:<DATASET_ID>` (CSV) or `dataset:<DATASET_ID>:<filter-hash>` (CSV with filters)

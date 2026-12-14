@@ -6,10 +6,10 @@ SYNC_SCRIPT ?= scripts/sync_singapore_api.py
 
 help:
 	@echo "Targets:"
-	@echo "  make test                - run pytest on the whole repo (skills + top-level)"
+	@echo "  make test                - run all tracked offline tests"
 	@echo "  make test-skills         - run published, self-contained package checks"
 	@echo "  make test-local          - run the local-only developer suite and package checks"
-	@echo "  make test-top            - run pytest on the top-level tests only"
+	@echo "  make test-top            - run the shared client and integration tests"
 	@echo "  make test-sg-home-chef   - run chef unit tests (requires local development/)"
 	@echo "  make package-skills      - export all runtime-only skill folders and .skill ZIPs"
 	@echo "  make package-property-advisor - export a runtime-only folder and .skill ZIP"
@@ -19,17 +19,21 @@ help:
 	@echo "  make lint                - LSP-style sanity check (not yet implemented)"
 
 test:
-	cd .. && $(PYTEST) singapore-skills/ -q
+	$(PYTHON) -m unittest discover -s tests
+	$(PYTHON) -m unittest discover -s tests/integration
 
 test-skills:
-	$(PYTEST) tests/test_skill_distribution.py tests/test_property_distribution.py -q
+	$(PYTHON) -m unittest discover -s tests -p "test_*distribution.py"
+	$(PYTHON) -m unittest discover -s tests -p "test_skill_smoke.py"
 
 test-local:
 	@test -d development || (echo "Local development/ workspace is absent; it is not distributed in Git."; exit 1)
-	$(PYTEST) development/ tests/test_skill_distribution.py tests/test_property_distribution.py -q
+	$(PYTEST) development/ -q
+	$(MAKE) test-skills
 
 test-top:
-	$(PYTEST) tests/ -q
+	$(PYTHON) -m unittest discover -s tests
+	$(PYTHON) -m unittest discover -s tests/integration
 
 test-sg-home-chef:
 	$(PYTHON) -m unittest discover -s development/sg-home-chef/tests -v

@@ -66,7 +66,7 @@ _V1_TO_V2 = {
     "/transport/taxi-availability": "taxi-availability",
 }
 
-CACHE_ROOT = Path(os.path.expanduser("~")) / ".hermes" / "cache"
+CACHE_ROOT = Path(os.environ.get("HERMES_CACHE_ROOT") or (Path.home() / ".hermes" / "cache"))
 TIMEOUT_S = 10.0
 MAX_ATTEMPTS = 3
 BACKOFF_S = (0.5, 1.0, 2.0)  # sleep BEFORE attempts 2, 3, 4 (0-indexed)
@@ -1097,8 +1097,9 @@ def psi_national(psi_payload):
         return None
     items = psi_payload.get("items")
     if items is None:
-        items = (psi_payload.get("data") or {}).get("items")
-    if not items or not isinstance(items[0], dict):
+        data = psi_payload.get("data")
+        items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list) or not items or not isinstance(items[0], dict):
         return None
     readings = items[0].get("readings") or {}
     if not isinstance(readings, dict):
@@ -1106,10 +1107,14 @@ def psi_national(psi_payload):
     psi24 = readings.get("psi_twenty_four_hourly") or {}
     if not isinstance(psi24, dict) or not psi24:
         return None
-    try:
-        return int(max(int(v) for v in psi24.values() if isinstance(v, (int, float))))
-    except (TypeError, ValueError):
-        return None
+    values = []
+    for value in psi24.values():
+        try:
+            if isinstance(value, (int, float, str)) and not isinstance(value, bool):
+                values.append(int(float(value)))
+        except (ValueError, OverflowError):
+            continue
+    return max(values) if values else None
 
 
 # ── OneMap geocoder (NOT cached) ──────────────────────────────────────
