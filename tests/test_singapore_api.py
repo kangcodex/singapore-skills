@@ -604,6 +604,16 @@ class TestTierAndClassificationHelpers(unittest.TestCase):
         }
         self.assertEqual(self.m.psi_national(envelope), 55)
 
+    def test_psi_national_string_and_float_forms_agree(self):
+        for raw in ("75.0", 75.0, "75", 75):
+            payload = {
+                "items": [
+                    {"readings": {"psi_twenty_four_hourly": {"national": raw, "north": "60"}}}
+                ]
+            }
+            with self.subTest(raw=raw):
+                self.assertEqual(self.m.psi_national(payload), 75)
+
     def test_psi_national_ignores_invalid_values(self):
         readings = {"national": "bad", "north": "72", "south": None}
         payload = {"items": [{"readings": {"psi_twenty_four_hourly": readings}}]}

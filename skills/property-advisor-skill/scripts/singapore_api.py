@@ -1121,7 +1121,7 @@ def psi_national(psi_payload):
     for value in psi24.values():
         try:
             if isinstance(value, (int, float, str)) and not isinstance(value, bool):
-                values.append(int(value))
+                values.append(int(float(value)))
         except (ValueError, OverflowError):
             continue
     return max(values) if values else None
